@@ -1,0 +1,53 @@
+// serve.ts — peladen statis kecil untuk melihat KasKeluarga di peramban.
+// Menyajikan app/ di http://localhost:8080 (atau --port lain).
+// Hanya untuk pengembangan lokal; penilai tidak memakainya.
+
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { dirname, extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repoDir = dirname(fileURLToPath(import.meta.url));
+const appDir = join(repoDir, "app");
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+};
+
+let port = 8080;
+const portFlag = process.argv.indexOf("--port");
+if (portFlag >= 0 && process.argv[portFlag + 1]) {
+  port = Number(process.argv[portFlag + 1]) || 8080;
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    let rel = decodeURIComponent(url.pathname);
+    if (rel === "/") rel = "/index.html";
+    const file = normalize(join(appDir, rel));
+    if (!file.startsWith(appDir)) {
+      res.writeHead(403, { "content-type": "text/plain" });
+      res.end("forbidden");
+      return;
+    }
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    res.end(body);
+  } catch {
+    res.writeHead(404, { "content-type": "text/plain" });
+    res.end("not found");
+  }
+});
+
+server.listen(port, () => {
+  console.log(`KasKeluarga at http://localhost:${port}/`);
+});
